@@ -10,507 +10,610 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.util.*;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 
-public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
+public class LetterChallengePlugin extends JavaPlugin implements CommandExecutor, TabCompleter {
 
-    private boolean running = false;
-    private BukkitTask activeTask;
-    private final Random random = new Random();
+    private enum Phase {
+        STOPPED,
+        DRAWING,
+        COUNTDOWN,
+        REMOVED_BLOCKS,
+        BREAK_TIME
+    }
 
-    // Czasy rundy (w sekundach)
-    private static final int FIND_BLOCK_SECONDS = 20;   // 20s na stanięcie na bloku
-    private static final int GONE_DURATION_SECONDS = 10; // 10s bloki są zniknięte, potem wracają
-    private static final int NEXT_ROUND_DELAY = 30;      // 30s od powrotu bloków do kolejnego losowania
-    private static final int CHUNK_RADIUS = 2;           // promień chunków wokół gracza (5x5 chunków)
+    private record SavedBlock(Location location, BlockData blockData) {}
 
-    // Zapisane bloki do przywrócenia po 10 sekundach
-    private final Map<Location, BlockData> savedBlocks = new LinkedHashMap<>();
+    private static final List<String> POLISH_LETTERS = List.of(
+            "A", "Ą", "B", "C", "Ć", "D", "E", "Ę", "F", "G", "H", "I",
+            "J", "K", "L", "Ł", "M", "N", "Ń", "O", "Ó", "P", "R", "S",
+            "Ś", "T", "U", "W", "Y", "Z", "Ź", "Ż"
+    );
 
-    // Polskie litery do losowania
-    private static final char[] POLISH_LETTERS = {
-            'A', 'B', 'C', 'D', 'F', 'G', 'J', 'K', 'L', 'Ł',
-            'M', 'N', 'O', 'P', 'R', 'S', 'Ś', 'T', 'W', 'Z', 'Ż'
-    };
-
-    private static final Map<Material, String> POLISH_BLOCK_NAMES = new HashMap<>();
+    private static final Map<Material, String> POLISH_BLOCK_NAMES = new EnumMap<>(Material.class);
 
     static {
-        // Teren i natura
-        register("DIRT", "Ziemia");
-        register("COARSE_DIRT", "Twarda ziemia");
-        register("ROOTED_DIRT", "Zakorzeniona ziemia");
-        register("GRASS_BLOCK", "Blok trawy");
-        register("SHORT_GRASS", "Trawa");
-        register("TALL_GRASS", "Wysoka trawa");
-        register("PODZOL", "Bielica");
-        register("MYCELIUM", "Grzybnia");
-        register("MUD", "Błoto");
-        register("CLAY", "Glina");
-        register("SAND", "Piasek");
-        register("RED_SAND", "Czerwony piasek");
-        register("GRAVEL", "Żwir");
-
-        // Kamienie i jaskinie
-        register("STONE", "Kamień");
-        register("COBBLESTONE", "Bruk");
-        register("MOSSY_COBBLESTONE", "Zamszony bruk");
-        register("GRANITE", "Granit");
-        register("DIORITE", "Dioryt");
-        register("ANDESITE", "Andezyt");
-        register("DEEPSLATE", "Łupek");
-        register("COBBLED_DEEPSLATE", "Brukowany łupek");
-        register("TUFF", "Tuf");
-        register("CALCITE", "Kalcyt");
-        register("DRIPSTONE_BLOCK", "Blok nacieku");
-        register("POINTED_DRIPSTONE", "Naciek");
-        register("OBSIDIAN", "Obsydian");
-        register("CRYING_OBSIDIAN", "Płaczący obsydian");
-        register("BEDROCK", "Skała macierzysta");
-
-        // Ciecze i lód
-        register("WATER", "Woda");
-        register("LAVA", "Lawa");
-        register("ICE", "Lód");
-        register("PACKED_ICE", "Zbity lód");
-        register("BLUE_ICE", "Niebieski lód");
-        register("SNOW", "Śnieg");
-        register("SNOW_BLOCK", "Blok śniegu");
-
-        // Drewno, deski, liście
-        register("OAK_LOG", "Dębowy pień");
-        register("SPRUCE_LOG", "Świerkowy pień");
-        register("BIRCH_LOG", "Brzozowy pień");
-        register("JUNGLE_LOG", "Dżunglowy pień");
-        register("ACACIA_LOG", "Akacjowy pień");
-        register("DARK_OAK_LOG", "Ciemnodębowy pień");
-        register("MANGROVE_LOG", "Namorzynowy pień");
-        register("CHERRY_LOG", "Wiśniowy pień");
-
-        register("OAK_PLANKS", "Dębowe deski");
-        register("SPRUCE_PLANKS", "Świerkowe deski");
-        register("BIRCH_PLANKS", "Brzozowe deski");
-        register("JUNGLE_PLANKS", "Dżunglowe deski");
-        register("ACACIA_PLANKS", "Akacjowe deski");
-        register("DARK_OAK_PLANKS", "Ciemnodębowe deski");
-        register("MANGROVE_PLANKS", "Namorzynowe deski");
-        register("CHERRY_PLANKS", "Wiśniowe deski");
-
-        register("OAK_LEAVES", "Dębowe liście");
-        register("SPRUCE_LEAVES", "Świerkowe liście");
-        register("BIRCH_LEAVES", "Brzozowe liście");
-        register("JUNGLE_LEAVES", "Dżunglowe liście");
-        register("ACACIA_LEAVES", "Akacjowe liście");
-        register("DARK_OAK_LEAVES", "Ciemnodębowe liście");
-        register("AZALEA_LEAVES", "Liście azalii");
-
-        // Bloki użytkowe i popularne
-        register("CRAFTING_TABLE", "Stół rzemieślniczy");
-        register("FURNACE", "Piec");
-        register("CHEST", "Skrzynia");
-        register("LADDER", "Drabina");
-        register("TORCH", "Pochodnia");
-        register("WALL_TORCH", "Pochodnia");
-        register("GLASS", "Szkło");
-        register("BRICKS", "Cegły");
-        register("BOOKSHELF", "Biblioteczka");
-        register("HAY_BLOCK", "Snop siana");
-        register("PUMPKIN", "Dynia");
-        register("MELON", "Arbuz");
-        register("CACTUS", "Kaktus");
-        register("SUGAR_CANE", "Trzcina cukrowa");
-        register("BAMBOO", "Bambus");
-        register("MOSS_BLOCK", "Blok mchu");
-        register("FARMLAND", "Pole uprawne");
-        register("DIRT_PATH", "Ścieżka");
-
-        // Rudy
-        register("COAL_ORE", "Złoże węgla");
-        register("DEEPSLATE_COAL_ORE", "Łupkowe złoże węgla");
-        register("IRON_ORE", "Złoże żelaza");
-        register("DEEPSLATE_IRON_ORE", "Łupkowe złoże żelaza");
-        register("COPPER_ORE", "Złoże miedzi");
-        register("GOLD_ORE", "Złoże złota");
-        register("DIAMOND_ORE", "Złoże diamentu");
-        register("DEEPSLATE_DIAMOND_ORE", "Łupkowe złoże diamentu");
-        register("EMERALD_ORE", "Złoże szmaragdu");
-        register("LAPIS_ORE", "Złoże lazurytu");
-        register("REDSTONE_ORE", "Złoże redstone");
-
-        // Nether i End
-        register("NETHERRACK", "Netherrack");
-        register("SOUL_SAND", "Piasek dusz");
-        register("SOUL_SOIL", "Gleba dusz");
-        register("BASALT", "Bazalt");
-        register("BLACKSTONE", "Czernit");
-        register("MAGMA_BLOCK", "Blok magmy");
-        register("GLOWSTONE", "Jasnogłaz");
-        register("NETHER_BRICKS", "Netherowe cegły");
-        register("ANCIENT_DEBRIS", "Pradawne zgliszcza");
-        register("END_STONE", "Kamień Endu");
-
-        // Nowości z Minecraft 26.2 (Chaos Cubed)
-        register("SULFUR_BLOCK", "Blok siarki");
-        register("POTENT_SULFUR", "Stężona siarka");
-        register("SULFUR_SPIKE", "Siarkowy kolec");
-        register("CINNABAR_BLOCK", "Blok cynobru");
-        register("POLISHED_SULFUR", "Wypolerowana siarka");
-        register("SULFUR_BRICKS", "Siarkowe cegły");
-        register("CHISELED_SULFUR", "Rzeźbiona siarka");
-        register("POLISHED_CINNABAR", "Wypolerowany cynober");
-        register("CINNABAR_BRICKS", "Cynoberowe cegły");
-        register("CHISELED_CINNABAR", "Rzeźbiony cynober");
+        registerBlock(Material.ACACIA_PLANKS, "Akacjowe deski");
+        registerBlock(Material.ACACIA_LOG, "Akacjowy pień");
+        registerBlock(Material.AMETHYST_BLOCK, "Blok ametystu");
+        registerBlock(Material.ANDESITE, "Andezyt");
+        registerBlock(Material.BAMBOO_BLOCK, "Blok bambusa");
+        registerBlock(Material.BASALT, "Bazalt");
+        registerBlock(Material.BIRCH_PLANKS, "Brzozowe deski");
+        registerBlock(Material.BIRCH_LOG, "Brzozowy pień");
+        registerBlock(Material.BLACKSTONE, "Czernit");
+        registerBlock(Material.BLUE_WOOL, "Błękitna wełna");
+        registerBlock(Material.BRICKS, "Cegły");
+        registerBlock(Material.CALCITE, "Kalcyt");
+        registerBlock(Material.CHERRY_PLANKS, "Wiśniowe deski");
+        registerBlock(Material.CHERRY_LOG, "Wiśniowy pień");
+        registerBlock(Material.CLAY, "Glina");
+        registerBlock(Material.COAL_BLOCK, "Blok węgla");
+        registerBlock(Material.COBBLESTONE, "Bruk");
+        registerBlock(Material.COPPER_BLOCK, "Blok miedzi");
+        registerBlock(Material.CYAN_WOOL, "Cyjanowa wełna");
+        registerBlock(Material.DARK_OAK_PLANKS, "Ciemnodębowe deski");
+        registerBlock(Material.DARK_OAK_LOG, "Ciemnodębowy pień");
+        registerBlock(Material.DEEPSLATE, "Łupek głębinowy");
+        registerBlock(Material.DIAMOND_BLOCK, "Blok diamentu");
+        registerBlock(Material.DIORITE, "Dioryt");
+        registerBlock(Material.DIRT, "Ziemia");
+        registerBlock(Material.EMERALD_BLOCK, "Blok szmaragdu");
+        registerBlock(Material.END_STONE, "Kamień kresu");
+        registerBlock(Material.GLASS, "Szkło");
+        registerBlock(Material.GLOWSTONE, "Jasnogłaz");
+        registerBlock(Material.GOLD_BLOCK, "Blok złota");
+        registerBlock(Material.GRANITE, "Granit");
+        registerBlock(Material.GRASS_BLOCK, "Blok trawy");
+        registerBlock(Material.GRAVEL, "Żwir");
+        registerBlock(Material.GREEN_WOOL, "Zielona wełna");
+        registerBlock(Material.ICE, "Lód");
+        registerBlock(Material.IRON_BLOCK, "Blok żelaza");
+        registerBlock(Material.JUNGLE_PLANKS, "Dżunglowe deski");
+        registerBlock(Material.JUNGLE_LOG, "Dżunglowy pień");
+        registerBlock(Material.LAPIS_BLOCK, "Blok lazurytu");
+        registerBlock(Material.LIME_WOOL, "Jasnozielona wełna");
+        registerBlock(Material.MAGMA_BLOCK, "Blok magmy");
+        registerBlock(Material.MOSS_BLOCK, "Blok mchu");
+        registerBlock(Material.MUD, "Błoto");
+        registerBlock(Material.NETHERRACK, "Netherrack");
+        registerBlock(Material.OAK_PLANKS, "Dębowe deski");
+        registerBlock(Material.OAK_LOG, "Dębowy pień");
+        registerBlock(Material.OBSIDIAN, "Obsydian");
+        registerBlock(Material.ORANGE_WOOL, "Pomarańczowa wełna");
+        registerBlock(Material.PACKED_ICE, "Zbity lód");
+        registerBlock(Material.PINK_WOOL, "Różowa wełna");
+        registerBlock(Material.PRISMARINE, "Pryzmaryn");
+        registerBlock(Material.PURPLE_WOOL, "Fioletowa wełna");
+        registerBlock(Material.QUARTZ_BLOCK, "Blok kwarcu");
+        registerBlock(Material.RED_WOOL, "Czerwona wełna");
+        registerBlock(Material.REDSTONE_BLOCK, "Blok redstone");
+        registerBlock(Material.SAND, "Piasek");
+        registerBlock(Material.SANDSTONE, "Piaskowiec");
+        registerBlock(Material.SNOW_BLOCK, "Blok śniegu");
+        registerBlock(Material.SPRUCE_PLANKS, "Świerkowe deski");
+        registerBlock(Material.SPRUCE_LOG, "Świerkowy pień");
+        registerBlock(Material.STONE, "Kamień");
+        registerBlock(Material.TERRACOTTA, "Terakota");
+        registerBlock(Material.TUFF, "Tuf");
+        registerBlock(Material.WHITE_WOOL, "Biała wełna");
+        registerBlock(Material.YELLOW_WOOL, "Żółta wełna");
     }
 
-    private static void register(String materialName, String polishName) {
-        Material mat = Material.matchMaterial(materialName);
-        if (mat != null) {
-            POLISH_BLOCK_NAMES.put(mat, polishName);
+    private static final List<String> EXTRA_26_2_POLISH_BLOCKS = List.of(
+            "Siarka",
+            "Ciosana siarka",
+            "Wypolerowana siarka",
+            "Cegły siarkowe",
+            "Kolec siarkowy",
+            "Silna siarka",
+            "Cynobr",
+            "Ciosany cynobr",
+            "Wypolerowany cynobr",
+            "Cegły cynobrowe"
+    );
+
+    private static void registerBlock(Material material, String polishName) {
+        if (material != null && material.isBlock()) {
+            POLISH_BLOCK_NAMES.put(material, polishName);
         }
     }
+
+    private final Map<String, List<String>> letterExamples = new HashMap<>();
+    private final Map<Location, SavedBlock> removedBlocks = new HashMap<>();
+
+    private Phase phase = Phase.STOPPED;
+    private String currentLetter = null;
+    private int secondsRemaining = 0;
+    private BukkitTask mainTask;
 
     @Override
     public void onEnable() {
-        if (getCommand("wyzwanie") != null) {
-            getCommand("wyzwanie").setTabCompleter(this);
-        }
-        getLogger().info("Plugin WyzwanieLiterowe (PL / 26.2) zostal wlaczony!");
+        buildLetterExamples();
+
+        var cmd = Objects.requireNonNull(getCommand("wyzwanie"), "Komenda /wyzwanie nie istnieje w plugin.yml");
+        cmd.setExecutor(this);
+        cmd.setTabCompleter(this);
+
+        getLogger().info("WyzwanieLiterowe zostało włączone (Paper 26.2 / Java 21).");
     }
 
     @Override
     public void onDisable() {
-        stopChallenge();
+        stopChallenge(false);
+        restoreRemovedBlocks();
     }
 
-    @Override
-    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) {
-            return Arrays.asList("start", "stop", "on", "off", "status");
+    private void buildLetterExamples() {
+        for (String letter : POLISH_LETTERS) {
+            letterExamples.put(letter, new ArrayList<>());
         }
-        return Collections.emptyList();
+
+        for (String polishName : POLISH_BLOCK_NAMES.values()) {
+            String first = extractFirstPolishLetter(polishName);
+            if (first != null && letterExamples.containsKey(first)) {
+                letterExamples.get(first).add(polishName);
+            }
+        }
+
+        for (String extraBlock : EXTRA_26_2_POLISH_BLOCKS) {
+            String first = extractFirstPolishLetter(extraBlock);
+            if (first != null && letterExamples.containsKey(first)) {
+                List<String> list = letterExamples.get(first);
+                if (!list.contains(extraBlock)) {
+                    list.add(extraBlock);
+                }
+            }
+        }
+
+        for (Material mat : Material.values()) {
+            if (!mat.isBlock() || mat.isAir() || POLISH_BLOCK_NAMES.containsKey(mat)) {
+                continue;
+            }
+            String readable = mat.name().replace('_', ' ').toLowerCase(Locale.ROOT);
+            String first = extractFirstPolishLetter(readable);
+            if (first != null && letterExamples.containsKey(first)) {
+                List<String> list = letterExamples.get(first);
+                if (list.size() < 12) {
+                    list.add(capitalize(readable));
+                }
+            }
+        }
+    }
+
+    private static String extractFirstPolishLetter(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        String trimmed = text.trim().toUpperCase(new Locale("pl", "PL"));
+        for (int i = 0; i < trimmed.length(); i++) {
+            String ch = String.valueOf(trimmed.charAt(i));
+            if (POLISH_LETTERS.contains(ch)) {
+                return ch;
+            }
+        }
+        return null;
+    }
+
+    private static String normalizePolish(String input) {
+        String upper = input.toUpperCase(new Locale("pl", "PL"));
+        String decomposed = Normalizer.normalize(upper, Normalizer.Form.NFD);
+        return decomposed.replaceAll("\\p{M}+", "").replace('Ł', 'L');
+    }
+
+    private static String capitalize(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!command.getName().equalsIgnoreCase("wyzwanie")) {
-            return false;
+        if (!sender.hasPermission("wyzwanie.admin")) {
+            sender.sendMessage(ChatColor.RED + "Nie masz uprawnień do użycia tej komendy.");
+            return true;
         }
 
         if (args.length == 0) {
-            sender.sendMessage(ChatColor.YELLOW + "Użycie: /wyzwanie <start|stop|on|off|status>");
+            sender.sendMessage(ChatColor.YELLOW + "Użycie: " + ChatColor.WHITE + "/wyzwanie <start|stop|on|off|status>");
             return true;
         }
 
         String sub = args[0].toLowerCase(Locale.ROOT);
-
-        if (sub.equals("start") || sub.equals("on")) {
-            if (running) {
-                sender.sendMessage(ChatColor.RED + "Plugin jest już włączony! Wpisz /wyzwanie stop aby wyłączyć.");
-                return true;
+        switch (sub) {
+            case "start", "on" -> {
+                if (phase != Phase.STOPPED && mainTask != null && !mainTask.isCancelled()) {
+                    sender.sendMessage(ChatColor.YELLOW + "Wyzwanie Literowe jest już aktywne!");
+                    return true;
+                }
+                startChallenge();
+                sender.sendMessage(ChatColor.GREEN + "Uruchomiono Wyzwanie Literowe!");
+                Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "[WYZWANIE LITEROWE] "
+                        + ChatColor.GREEN + "Wyzwanie zostało włączone!");
             }
-            running = true;
-            Bukkit.broadcastMessage(ChatColor.GREEN + "" + ChatColor.BOLD + "[Wyzwanie] WŁĄCZONE! Zaczynamy losowanie!");
-            startSpinPhase();
-            return true;
-        }
-
-        if (sub.equals("stop") || sub.equals("off")) {
-            if (!running) {
-                sender.sendMessage(ChatColor.RED + "Plugin jest już wyłączony.");
-                return true;
+            case "stop", "off" -> {
+                stopChallenge(true);
+                sender.sendMessage(ChatColor.RED + "Zatrzymano Wyzwanie Literowe i przywrócono bloki.");
+                Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "[WYZWANIE LITEROWE] "
+                        + ChatColor.RED + "Wyzwanie zostało zatrzymane.");
             }
-            stopChallenge();
-            Bukkit.broadcastMessage(ChatColor.RED + "" + ChatColor.BOLD + "[Wyzwanie] WYŁĄCZONE!");
-            for (Player p : Bukkit.getOnlinePlayers()) {
-                p.resetTitle();
-            }
-            return true;
+            case "status" -> sendStatus(sender);
+            default -> sender.sendMessage(ChatColor.YELLOW + "Nieznana opcja. Użyj: "
+                    + ChatColor.WHITE + "/wyzwanie <start|stop|on|off|status>");
         }
-
-        if (sub.equals("status")) {
-            String stan = running ? (ChatColor.GREEN + "WŁĄCZONY") : (ChatColor.RED + "WYŁĄCZONY");
-            sender.sendMessage(ChatColor.YELLOW + "Status pluginu: " + stan);
-            return true;
-        }
-
-        sender.sendMessage(ChatColor.YELLOW + "Użycie: /wyzwanie <start|stop|on|off|status>");
         return true;
     }
 
-    private void stopChallenge() {
-        running = false;
-        if (activeTask != null) {
-            activeTask.cancel();
-            activeTask = null;
-        }
-        restoreAllBlocks();
+    private void sendStatus(CommandSender sender) {
+        boolean active = phase != Phase.STOPPED && mainTask != null && !mainTask.isCancelled();
+        sender.sendMessage(ChatColor.GOLD + "=== Status: Wyzwanie Literowe ===");
+        sender.sendMessage(ChatColor.GRAY + "Stan: " + (active ? ChatColor.GREEN + "AKTYWNE" : ChatColor.RED + "ZATRZYMANE"));
+        sender.sendMessage(ChatColor.GRAY + "Faza: " + ChatColor.AQUA + phaseNamePolish(phase));
+        sender.sendMessage(ChatColor.GRAY + "Wylosowana litera: " + ChatColor.YELLOW + (currentLetter != null ? currentLetter : "brak"));
+        sender.sendMessage(ChatColor.GRAY + "Pozostały czas fazy: " + ChatColor.WHITE + secondsRemaining + "s");
+        sender.sendMessage(ChatColor.GRAY + "Zapisanych bloków do przywrócenia: " + ChatColor.WHITE + removedBlocks.size());
     }
 
-    private void startSpinPhase() {
-        if (!running) return;
+    private String phaseNamePolish(Phase p) {
+        return switch (p) {
+            case STOPPED -> "Zatrzymane";
+            case DRAWING -> "Losowanie litery";
+            case COUNTDOWN -> "Odliczanie (20s na znalezienie bloku)";
+            case REMOVED_BLOCKS -> "Usuwanie niepasujących bloków (10s)";
+            case BREAK_TIME -> "Przerwa przed kolejnym losowaniem (30s)";
+        };
+    }
 
-        char chosenLetter = POLISH_LETTERS[random.nextInt(POLISH_LETTERS.length)];
+    private void startChallenge() {
+        stopChallenge(false);
+        beginDrawAnimation();
+    }
 
-        activeTask = new BukkitRunnable() {
+    private void stopChallenge(boolean restoreBlocks) {
+        if (mainTask != null) {
+            mainTask.cancel();
+            mainTask = null;
+        }
+        phase = Phase.STOPPED;
+        currentLetter = null;
+        secondsRemaining = 0;
+        if (restoreBlocks) {
+            restoreRemovedBlocks();
+        }
+    }
+
+    private void beginDrawAnimation() {
+        phase = Phase.DRAWING;
+        secondsRemaining = 3;
+        Random random = ThreadLocalRandom.current();
+
+        Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "[WYZWANIE LITEROWE] "
+                + ChatColor.YELLOW + "Trwa losowanie litery...");
+
+        if (mainTask != null) {
+            mainTask.cancel();
+        }
+
+        mainTask = Bukkit.getScheduler().runTaskTimer(this, new Runnable() {
             int ticks = 0;
 
             @Override
             public void run() {
-                if (!running) {
-                    cancel();
-                    return;
+                ticks++;
+                String previewLetter = POLISH_LETTERS.get(random.nextInt(POLISH_LETTERS.size()));
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    player.sendTitle(
+                            ChatColor.YELLOW + "Losowanie: " + ChatColor.GOLD + "" + ChatColor.BOLD + previewLetter,
+                            ChatColor.GRAY + "Przygotuj się na wyzwanie literowe...",
+                            0,
+                            8,
+                            2
+                    );
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.3f);
                 }
 
-                if (ticks < 15) {
-                    char fake = POLISH_LETTERS[random.nextInt(POLISH_LETTERS.length)];
-                    for (Player p : Bukkit.getOnlinePlayers()) {
-                        p.sendTitle(
-                                ChatColor.GOLD + "" + ChatColor.BOLD + fake,
-                                ChatColor.GRAY + "Losowanie litery...",
-                                0, 5, 0
-                        );
-                        p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.5f);
+                if (ticks >= 12) {
+                    if (mainTask != null) {
+                        mainTask.cancel();
+                        mainTask = null;
                     }
-                    ticks++;
-                } else {
-                    cancel();
-                    announceExamples(chosenLetter);
-                    startFindBlockPhase(chosenLetter);
+                    finishDrawAndStartCountdown();
                 }
             }
-        }.runTaskTimer(this, 0L, 2L);
+        }, 0L, 5L);
     }
 
-    private void announceExamples(char letter) {
-        List<String> examples = new ArrayList<>();
-        for (String polishName : POLISH_BLOCK_NAMES.values()) {
-            if (matchesPolishString(polishName, letter) && !examples.contains(polishName)) {
-                examples.add(polishName);
-                if (examples.size() >= 4) break;
-            }
+    private void finishDrawAndStartCountdown() {
+        currentLetter = POLISH_LETTERS.get(ThreadLocalRandom.current().nextInt(POLISH_LETTERS.size()));
+        phase = Phase.COUNTDOWN;
+        secondsRemaining = 20;
+
+        List<String> examples = pickExamplesForLetter(currentLetter, 4);
+        String examplesText = examples.isEmpty()
+                ? "dowolny blok na literę " + currentLetter
+                : String.join(", ", examples);
+
+        Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "[WYZWANIE LITEROWE] "
+                + ChatColor.GREEN + "Wylosowano literę: " + ChatColor.YELLOW + "" + ChatColor.BOLD + currentLetter);
+        Bukkit.broadcastMessage(ChatColor.AQUA + "Przykładowe bloki: " + ChatColor.WHITE + examplesText);
+        Bukkit.broadcastMessage(ChatColor.GRAY + "Masz " + ChatColor.WHITE + "20 sekund"
+                + ChatColor.GRAY + ", aby stanąć na pasującym bloku!");
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.sendTitle(
+                    ChatColor.GREEN + "Litera: " + ChatColor.YELLOW + "" + ChatColor.BOLD + currentLetter,
+                    ChatColor.AQUA + "Przykłady: " + ChatColor.WHITE + examplesText,
+                    5,
+                    40,
+                    10
+            );
+            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.1f);
         }
 
-        String hint = examples.isEmpty() ? "brak podpowiedzi" : String.join(", ", examples);
-        Bukkit.broadcastMessage(
-                ChatColor.AQUA + "" + ChatColor.BOLD + "Wylosowana litera: " +
-                ChatColor.YELLOW + "" + ChatColor.BOLD + letter +
-                ChatColor.GRAY + " (np. " + hint + ")"
-        );
-    }
+        mainTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (phase != Phase.COUNTDOWN) {
+                return;
+            }
 
-    private void startFindBlockPhase(char letter) {
-        if (!running) return;
-
-        activeTask = new BukkitRunnable() {
-            int secondsLeft = FIND_BLOCK_SECONDS;
-
-            @Override
-            public void run() {
-                if (!running) {
-                    cancel();
-                    return;
-                }
-
-                if (secondsLeft > 0) {
-                    for (Player p : Bukkit.getOnlinePlayers()) {
-                        p.sendTitle(
-                                ChatColor.AQUA + "" + ChatColor.BOLD + letter,
-                                ChatColor.YELLOW + "Stań na bloku! Czas: " + secondsLeft + "s",
-                                0, 25, 0
-                        );
-                        if (secondsLeft <= 3) {
-                            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.0f);
+            if (secondsRemaining > 0) {
+                if (secondsRemaining <= 5 || secondsRemaining == 10 || secondsRemaining == 15) {
+                    for (Player player : Bukkit.getOnlinePlayers()) {
+                        player.sendActionBar(ChatColor.YELLOW + "Litera " + ChatColor.GOLD + currentLetter
+                                + ChatColor.YELLOW + " — pozostało: " + ChatColor.RED + secondsRemaining + "s");
+                        if (secondsRemaining <= 5) {
+                            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1.0f, 1.5f);
                         }
                     }
-                    secondsLeft--;
-                } else {
-                    cancel();
-                    removeChunksAndStartRestoreTimer(letter);
                 }
+                secondsRemaining--;
+                return;
             }
-        }.runTaskTimer(this, 0L, 20L);
+
+            if (mainTask != null) {
+                mainTask.cancel();
+                mainTask = null;
+            }
+            executeBlockRemovalPhase();
+        }, 0L, 20L);
     }
 
-    private void removeChunksAndStartRestoreTimer(char letter) {
-        if (!running) return;
+    private List<String> pickExamplesForLetter(String letter, int count) {
+        List<String> candidates = letterExamples.getOrDefault(letter, Collections.emptyList());
+        if (candidates.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> copy = new ArrayList<>(candidates);
+        Collections.shuffle(copy, ThreadLocalRandom.current());
+        return copy.subList(0, Math.min(count, copy.size()));
+    }
 
-        savedBlocks.clear();
-        Set<Chunk> processedChunks = new HashSet<>();
+    private void executeBlockRemovalPhase() {
+        phase = Phase.REMOVED_BLOCKS;
+        secondsRemaining = 10;
+        removedBlocks.clear();
 
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 0.8f);
+        int removedCount = removeNonMatchingBlocksAroundPlayers();
 
-            World world = p.getWorld();
-            Chunk centerChunk = p.getLocation().getChunk();
-            int cx = centerChunk.getX();
-            int cz = centerChunk.getZ();
+        Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "[WYZWANIE LITEROWE] "
+                + ChatColor.RED + "Czas minął! " + ChatColor.GRAY + "Usunięto "
+                + ChatColor.WHITE + removedCount + ChatColor.GRAY + " niepasujących bloków na "
+                + ChatColor.WHITE + "10 sekund" + ChatColor.GRAY + ".");
 
-            for (int dx = -CHUNK_RADIUS; dx <= CHUNK_RADIUS; dx++) {
-                for (int dz = -CHUNK_RADIUS; dz <= CHUNK_RADIUS; dz++) {
-                    Chunk chunk = world.getChunkAt(cx + dx, cz + dz);
-                    if (!processedChunks.add(chunk)) {
-                        continue;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            boolean safe = isStandingOnMatchingBlock(player, currentLetter);
+            player.playSound(player.getLocation(),
+                    safe ? Sound.ENTITY_EXPERIENCE_ORB_PICKUP : Sound.ENTITY_GENERIC_EXPLODE,
+                    0.9f,
+                    safe ? 1.2f : 0.8f);
+            player.sendTitle(
+                    safe ? ChatColor.GREEN + "Bezpiecznie!" : ChatColor.RED + "Bloki zniknęły!",
+                    safe ? ChatColor.GRAY + "Stoisz na bloku pasującym do litery " + currentLetter
+                            : ChatColor.GRAY + "Bloki wrócą za 10 sekund.",
+                    0,
+                    30,
+                    10
+            );
+        }
+
+        mainTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (phase != Phase.REMOVED_BLOCKS) {
+                return;
+            }
+
+            if (secondsRemaining > 0) {
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    player.sendActionBar(ChatColor.RED + "Bloki wrócą za: " + ChatColor.WHITE + secondsRemaining + "s");
+                }
+                secondsRemaining--;
+                return;
+            }
+
+            if (mainTask != null) {
+                mainTask.cancel();
+                mainTask = null;
+            }
+            restoreRemovedBlocks();
+            beginBreakPhase();
+        }, 0L, 20L);
+    }
+
+    private int removeNonMatchingBlocksAroundPlayers() {
+        Set<Long> visitedChunks = new LinkedHashSet<>();
+        List<Chunk> targetChunks = new ArrayList<>();
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            Location loc = player.getLocation();
+            World world = loc.getWorld();
+            if (world == null) {
+                continue;
+            }
+            int baseChunkX = loc.getBlockX() >> 4;
+            int baseChunkZ = loc.getBlockZ() >> 4;
+
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    int cx = baseChunkX + dx;
+                    int cz = baseChunkZ + dz;
+                    long key = (((long) world.getUID().hashCode()) << 32)
+                            ^ (((long) cx & 0xFFFFFFFFL) << 16)
+                            ^ ((long) cz & 0xFFFFFFFFL);
+                    if (visitedChunks.add(key)) {
+                        targetChunks.add(world.getChunkAt(cx, cz));
                     }
-                    clearChunkExceptLetter(chunk, letter);
                 }
             }
         }
 
-        activeTask = new BukkitRunnable() {
-            int secondsLeft = GONE_DURATION_SECONDS;
+        int count = 0;
+        for (Chunk chunk : targetChunks) {
+            World world = chunk.getWorld();
+            int minX = chunk.getX() << 4;
+            int minZ = chunk.getZ() << 4;
+            int minY = world.getMinHeight();
+            int maxY = world.getMaxHeight();
 
-            @Override
-            public void run() {
-                if (!running) {
-                    cancel();
-                    return;
-                }
+            for (int x = minX; x < minX + 16; x++) {
+                for (int z = minZ; z < minZ + 16; z++) {
+                    for (int y = minY; y < maxY; y++) {
+                        Block block = world.getBlockAt(x, y, z);
+                        if (shouldSkipRemoval(block) || matchesLetter(block.getType(), currentLetter)) {
+                            continue;
+                        }
 
-                if (secondsLeft > 0) {
-                    for (Player p : Bukkit.getOnlinePlayers()) {
-                        p.sendTitle(
-                                ChatColor.RED + "" + ChatColor.BOLD + "Zniknęły!",
-                                ChatColor.GRAY + "Bloki wrócą za: " + ChatColor.WHITE + secondsLeft + "s",
-                                0, 25, 0
-                        );
-                    }
-                    secondsLeft--;
-                } else {
-                    cancel();
-                    restoreAllBlocks();
-                    for (Player p : Bukkit.getOnlinePlayers()) {
-                        p.sendTitle(
-                                ChatColor.GREEN + "" + ChatColor.BOLD + "Bloki wróciły!",
-                                ChatColor.GRAY + "Następne losowanie za 30s",
-                                0, 40, 10
-                        );
-                        p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.0f);
-                    }
-                    startCooldownBeforeNextRound();
-                }
-            }
-        }.runTaskTimer(this, 0L, 20L);
-    }
-
-    private void clearChunkExceptLetter(Chunk chunk, char letter) {
-        World world = chunk.getWorld();
-        int minY = world.getMinHeight();
-        int maxY = world.getMaxHeight();
-
-        for (int y = maxY - 1; y >= minY; y--) {
-            for (int x = 0; x < 16; x++) {
-                for (int z = 0; z < 16; z++) {
-                    Block block = chunk.getBlock(x, y, z);
-                    Material type = block.getType();
-
-                    if (type.isAir() || type == Material.BEDROCK) {
-                        continue;
-                    }
-
-                    if (block.getState() instanceof InventoryHolder) {
-                        continue;
-                    }
-
-                    if (!matchesPolishBlock(type, letter)) {
-                        savedBlocks.put(block.getLocation(), block.getBlockData().clone());
-                        block.setType(Material.AIR, false);
+                        Location copyLoc = block.getLocation().clone();
+                        if (!removedBlocks.containsKey(copyLoc)) {
+                            removedBlocks.put(copyLoc, new SavedBlock(copyLoc, block.getBlockData().clone()));
+                            block.setType(Material.AIR, false);
+                            count++;
+                        }
                     }
                 }
             }
         }
+        return count;
     }
 
-    private void restoreAllBlocks() {
-        if (savedBlocks.isEmpty()) return;
-
-        List> entries = new ArrayList<>(savedBlocks.entrySet());
-        entries.sort(Comparator.comparingInt(e -> e.getKey().getBlockY()));
-
-        for (Map.Entry<Location, BlockData> entry : entries) {
-            Block block = entry.getKey().getBlock();
-            block.setBlockData(entry.getValue(), false);
-        }
-        savedBlocks.clear();
-    }
-
-    private void startCooldownBeforeNextRound() {
-        if (!running) return;
-
-        activeTask = new BukkitRunnable() {
-            int secondsLeft = NEXT_ROUND_DELAY;
-
-            @Override
-            public void run() {
-                if (!running) {
-                    cancel();
-                    return;
-                }
-
-                if (secondsLeft > 0) {
-                    secondsLeft--;
-                } else {
-                    cancel();
-                    startSpinPhase();
-                }
-            }
-        }.runTaskTimer(this, 20L, 20L);
-    }
-
-    private boolean matchesPolishBlock(Material material, char letter) {
-        String polishName = getPolishBlockName(material);
-        return matchesPolishString(polishName, letter);
-    }
-
-    private String getPolishBlockName(Material material) {
-        if (POLISH_BLOCK_NAMES.containsKey(material)) {
-            return POLISH_BLOCK_NAMES.get(material);
-        }
-
-        String raw = material.name();
-        if (raw.endsWith("_WOOL")) return "Wełna";
-        if (raw.endsWith("_BED")) return "Łóżko";
-        if (raw.endsWith("_DOOR")) return "Drzwi";
-        if (raw.endsWith("_TRAPDOOR")) return "Klapa";
-        if (raw.endsWith("_FENCE")) return "Płot";
-        if (raw.endsWith("_STAIRS")) return "Schody";
-        if (raw.endsWith("_SLAB")) return "Płyta";
-        if (raw.endsWith("_WALL")) return "Murek";
-        if (raw.endsWith("_LOG") || raw.endsWith("_WOOD")) return "Drewno";
-        if (raw.endsWith("_PLANKS")) return "Deski";
-        if (raw.endsWith("_LEAVES")) return "Liście";
-        if (raw.endsWith("_SAPLING")) return "Sadzonka";
-        if (raw.endsWith("_CARPET")) return "Dywan";
-        if (raw.endsWith("_GLASS") || raw.endsWith("_GLASS_PANE")) return "Szkło";
-        if (raw.endsWith("_CONCRETE")) return "Beton";
-        if (raw.endsWith("_TERRACOTTA")) return "Terakota";
-        if (raw.endsWith("_ORE")) return "Złoże rudy";
-
-        return raw;
-    }
-
-    private boolean matchesPolishString(String text, char targetLetter) {
-        if (text == null || text.isEmpty()) return false;
-        Locale pl = Locale.forLanguageTag("pl-PL");
-        String upperText = text.toUpperCase(pl);
-        char target = String.valueOf(targetLetter).toUpperCase(pl).charAt(0);
-
-        if (upperText.charAt(0) == target) {
+    private boolean shouldSkipRemoval(Block block) {
+        Material type = block.getType();
+        if (type.isAir() || type == Material.BEDROCK) {
             return true;
         }
+        return block.getState() instanceof InventoryHolder;
+    }
 
-        for (String word : upperText.split(" ")) {
-            if (!word.isEmpty() && word.charAt(0) == target) {
+    private void restoreRemovedBlocks() {
+        for (SavedBlock saved : removedBlocks.values()) {
+            World world = saved.location().getWorld();
+            if (world != null) {
+                Block block = world.getBlockAt(saved.location());
+                block.setBlockData(saved.blockData(), false);
+            }
+        }
+        removedBlocks.clear();
+    }
+
+    private void beginBreakPhase() {
+        phase = Phase.BREAK_TIME;
+        secondsRemaining = 30;
+
+        Bukkit.broadcastMessage(ChatColor.GOLD + "" + ChatColor.BOLD + "[WYZWANIE LITEROWE] "
+                + ChatColor.GREEN + "Bloki przywrócone! Następne losowanie za "
+                + ChatColor.WHITE + "30 sekund" + ChatColor.GREEN + ".");
+
+        mainTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (phase != Phase.BREAK_TIME) {
+                return;
+            }
+
+            if (secondsRemaining > 0) {
+                if (secondsRemaining <= 5 || secondsRemaining == 15 || secondsRemaining == 30) {
+                    for (Player player : Bukkit.getOnlinePlayers()) {
+                        player.sendActionBar(ChatColor.GREEN + "Przerwa — kolejne losowanie za: "
+                                + ChatColor.WHITE + secondsRemaining + "s");
+                    }
+                }
+                secondsRemaining--;
+                return;
+            }
+
+            if (mainTask != null) {
+                mainTask.cancel();
+                mainTask = null;
+            }
+            beginDrawAnimation();
+        }, 0L, 20L);
+    }
+
+    private boolean isStandingOnMatchingBlock(Player player, String letter) {
+        if (letter == null) {
+            return false;
+        }
+        Location loc = player.getLocation();
+        Block underFeet = loc.clone().subtract(0, 0.2, 0).getBlock();
+        Block below = loc.clone().subtract(0, 1.0, 0).getBlock();
+        Block current = loc.getBlock();
+
+        return (!underFeet.getType().isAir() && matchesLetter(underFeet.getType(), letter))
+                || (!below.getType().isAir() && matchesLetter(below.getType(), letter))
+                || (!current.getType().isAir() && matchesLetter(current.getType(), letter));
+    }
+
+    private boolean matchesLetter(Material material, String letter) {
+        if (material == null || material.isAir() || letter == null) {
+            return false;
+        }
+        String targetNorm = normalizePolish(letter);
+
+        String polishName = POLISH_BLOCK_NAMES.get(material);
+        if (polishName != null) {
+            String firstPolish = extractFirstPolishLetter(polishName);
+            if (firstPolish != null && normalizePolish(firstPolish).equals(targetNorm)) {
                 return true;
             }
         }
-        return false;
+
+        String englishName = material.name().replace('_', ' ');
+        String firstEnglish = extractFirstPolishLetter(englishName);
+        return firstEnglish != null && normalizePolish(firstEnglish).equals(targetNorm);
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!sender.hasPermission("wyzwanie.admin")) {
+            return Collections.emptyList();
+        }
+        if (args.length == 1) {
+            List<String> options = List.of("start", "stop", "on", "off", "status");
+            String prefix = args[0].toLowerCase(Locale.ROOT);
+            List<String> matches = new ArrayList<>();
+            for (String opt : options) {
+                if (opt.startsWith(prefix)) {
+                    matches.add(opt);
+                }
+            }
+            return matches;
+        }
+        return Collections.emptyList();
     }
 }
