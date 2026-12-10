@@ -1,4 +1,3 @@
-
 package pl.sfnclone.letterchallenge;
 
 import org.bukkit.Bukkit;
@@ -26,11 +25,11 @@ public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
     private BukkitTask activeTask;
     private final Random random = new Random();
 
-    // Dokładne czasy z Twojego opisu (w sekundach)
+    // Czasy rundy (w sekundach)
     private static final int FIND_BLOCK_SECONDS = 20;   // 20s na stanięcie na bloku
     private static final int GONE_DURATION_SECONDS = 10; // 10s bloki są zniknięte, potem wracają
     private static final int NEXT_ROUND_DELAY = 30;      // 30s od powrotu bloków do kolejnego losowania
-    private static final int CHUNK_RADIUS = 2;           // promień chunków wokół gracza (2 = siatka 5x5 chunków = 80x80 kratek)
+    private static final int CHUNK_RADIUS = 2;           // promień chunków wokół gracza (5x5 chunków)
 
     // Zapisane bloki do przywrócenia po 10 sekundach
     private final Map<Location, BlockData> savedBlocks = new LinkedHashMap<>();
@@ -218,7 +217,7 @@ public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
             }
             running = true;
             Bukkit.broadcastMessage(ChatColor.GREEN + "" + ChatColor.BOLD + "[Wyzwanie] WŁĄCZONE! Zaczynamy losowanie!");
-            startSpinPhase(); // Od razu zaczyna się losowanie litery po włączeniu
+            startSpinPhase();
             return true;
         }
 
@@ -251,11 +250,9 @@ public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
             activeTask.cancel();
             activeTask = null;
         }
-        // Jeśli wyłączysz plugin w trakcie gdy bloki są zniknięte, od razu je przywraca
         restoreAllBlocks();
     }
 
-    // FAZA 1: Losowanie litery na ekranie
     private void startSpinPhase() {
         if (!running) return;
 
@@ -308,7 +305,6 @@ public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
         );
     }
 
-    // FAZA 2: 20 sekund na stanięcie na bloku na wylosowaną literę
     private void startFindBlockPhase(char letter) {
         if (!running) return;
 
@@ -342,7 +338,6 @@ public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
         }.runTaskTimer(this, 0L, 20L);
     }
 
-    // FAZA 3: Znikają bloki w chunkach (oprócz tej litery) i odliczamy 10s do ich powrotu
     private void removeChunksAndStartRestoreTimer(char letter) {
         if (!running) return;
 
@@ -361,14 +356,13 @@ public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
                 for (int dz = -CHUNK_RADIUS; dz <= CHUNK_RADIUS; dz++) {
                     Chunk chunk = world.getChunkAt(cx + dx, cz + dz);
                     if (!processedChunks.add(chunk)) {
-                        continue; // Ten chunk był już przetworzony dla innego gracza
+                        continue;
                     }
                     clearChunkExceptLetter(chunk, letter);
                 }
             }
         }
 
-        // Odliczanie 10 sekund, po których wszystkie bloki wracają
         activeTask = new BukkitRunnable() {
             int secondsLeft = GONE_DURATION_SECONDS;
 
@@ -410,7 +404,6 @@ public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
         int minY = world.getMinHeight();
         int maxY = world.getMaxHeight();
 
-        // Usuwamy od góry do dołu, żeby uniknąć zbędnej fizyki spadania
         for (int y = maxY - 1; y >= minY; y--) {
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
@@ -421,7 +414,6 @@ public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
                         continue;
                     }
 
-                    // Nie ruszamy skrzyń/pieców z ekwipunkiem, żeby nie stracić itemów przy przywracaniu
                     if (block.getState() instanceof org.bukkit.inventory.InventoryHolder) {
                         continue;
                     }
@@ -438,7 +430,6 @@ public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
     private void restoreAllBlocks() {
         if (savedBlocks.isEmpty()) return;
 
-        // Przywracamy od dołu do góry, żeby pochodnie, trawa czy piasek miały na czym stać
         List> entries = new ArrayList<>(savedBlocks.entrySet());
         entries.sort(Comparator.comparingInt(e -> e.getKey().getBlockY()));
 
@@ -449,7 +440,6 @@ public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
         savedBlocks.clear();
     }
 
-    // FAZA 4: 30 sekund przerwy od powrotu bloków do kolejnego losowania
     private void startCooldownBeforeNextRound() {
         if (!running) return;
 
@@ -467,7 +457,7 @@ public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
                     secondsLeft--;
                 } else {
                     cancel();
-                    startSpinPhase(); // Znowu zaczyna się losowanie!
+                    startSpinPhase();
                 }
             }
         }.runTaskTimer(this, 20L, 20L);
