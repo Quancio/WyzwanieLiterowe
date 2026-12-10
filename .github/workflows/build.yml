@@ -1,8 +1,10 @@
-name: Build Paper Plugin
+name: Build WyzwanieLiterowe
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "**" ]
+  pull_request:
+    branches: [ "**" ]
   workflow_dispatch:
 
 jobs:
@@ -10,20 +12,20 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout kodu
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Instalacja Java 21
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
           java-version: '21'
+          distribution: 'temurin'
           cache: 'maven'
 
-      - name: Kompilacja pluginu przez Maven
+      - name: Build plugin with Maven
         run: mvn -B clean package
 
-      - name: Zapisanie gotowego pliku .jar jako Artifact
+      - name: Upload plugin JAR artifact
         uses: actions/upload-artifact@v4
         with:
           name: WyzwanieLiterowe-jar
