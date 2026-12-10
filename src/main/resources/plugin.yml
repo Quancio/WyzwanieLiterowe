@@ -1,1 +1,9 @@
-
+name: WyzwanieLiterowe
+version: 1.0.0
+main: pl.sfnclone.letterchallenge.LetterChallengePlugin
+api-version: '26.2'
+commands:
+  wyzwanie:
+    description: Wlaczanie i wylaczanie polskiego wyzwania literowego
+    usage: /wyzwanie <start|stop|on|off|status>
+    permission: wyzwanie.admin
