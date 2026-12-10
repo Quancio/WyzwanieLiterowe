@@ -13,6 +13,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
@@ -414,7 +415,7 @@ public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
                         continue;
                     }
 
-                    if (block.getState() instanceof org.bukkit.inventory.InventoryHolder) {
+                    if (block.getState() instanceof InventoryHolder) {
                         continue;
                     }
 
