@@ -2,8 +2,13 @@ name: WyzwanieLiterowe
 version: 1.0.0
 main: pl.sfnclone.letterchallenge.LetterChallengePlugin
 api-version: '26.2'
+description: Wyzwanie polegajace na staniu na bloku pasujacym do wylosowanej polskiej litery.
 commands:
   wyzwanie:
-    description: Wlaczanie i wylaczanie polskiego wyzwania literowego
+    description: Sterowanie Wyzwaniem Literowym (start, stop, on, off, status)
     usage: /wyzwanie <start|stop|on|off|status>
     permission: wyzwanie.admin
+permissions:
+  wyzwanie.admin:
+    description: Pozwala zarzadzac Wyzwaniem Literowym
+    default: op
