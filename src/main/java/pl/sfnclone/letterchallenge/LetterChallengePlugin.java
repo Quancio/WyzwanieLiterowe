@@ -45,132 +45,132 @@ public class LetterChallengePlugin extends JavaPlugin implements TabCompleter {
 
     static {
         // Teren i natura
-        POLISH_BLOCK_NAMES.put(Material.DIRT, "Ziemia");
-        POLISH_BLOCK_NAMES.put(Material.COARSE_DIRT, "Twarda ziemia");
-        POLISH_BLOCK_NAMES.put(Material.ROOTED_DIRT, "Zakorzeniona ziemia");
-        POLISH_BLOCK_NAMES.put(Material.GRASS_BLOCK, "Blok trawy");
-        POLISH_BLOCK_NAMES.put(Material.SHORT_GRASS, "Trawa");
-        POLISH_BLOCK_NAMES.put(Material.TALL_GRASS, "Wysoka trawa");
-        POLISH_BLOCK_NAMES.put(Material.PODZOL, "Bielica");
-        POLISH_BLOCK_NAMES.put(Material.MYCELIUM, "Grzybnia");
-        POLISH_BLOCK_NAMES.put(Material.MUD, "Błoto");
-        POLISH_BLOCK_NAMES.put(Material.CLAY, "Glina");
-        POLISH_BLOCK_NAMES.put(Material.SAND, "Piasek");
-        POLISH_BLOCK_NAMES.put(Material.RED_SAND, "Czerwony piasek");
-        POLISH_BLOCK_NAMES.put(Material.GRAVEL, "Żwir");
+        register("DIRT", "Ziemia");
+        register("COARSE_DIRT", "Twarda ziemia");
+        register("ROOTED_DIRT", "Zakorzeniona ziemia");
+        register("GRASS_BLOCK", "Blok trawy");
+        register("SHORT_GRASS", "Trawa");
+        register("TALL_GRASS", "Wysoka trawa");
+        register("PODZOL", "Bielica");
+        register("MYCELIUM", "Grzybnia");
+        register("MUD", "Błoto");
+        register("CLAY", "Glina");
+        register("SAND", "Piasek");
+        register("RED_SAND", "Czerwony piasek");
+        register("GRAVEL", "Żwir");
 
         // Kamienie i jaskinie
-        POLISH_BLOCK_NAMES.put(Material.STONE, "Kamień");
-        POLISH_BLOCK_NAMES.put(Material.COBBLESTONE, "Bruk");
-        POLISH_BLOCK_NAMES.put(Material.MOSSY_COBBLESTONE, "Zamszony bruk");
-        POLISH_BLOCK_NAMES.put(Material.GRANITE, "Granit");
-        POLISH_BLOCK_NAMES.put(Material.DIORITE, "Dioryt");
-        POLISH_BLOCK_NAMES.put(Material.ANDESITE, "Andezyt");
-        POLISH_BLOCK_NAMES.put(Material.DEEPSLATE, "Łupek");
-        POLISH_BLOCK_NAMES.put(Material.COBBLED_DEEPSLATE, "Brukowany łupek");
-        POLISH_BLOCK_NAMES.put(Material.TUFF, "Tuf");
-        POLISH_BLOCK_NAMES.put(Material.CALCITE, "Kalcyt");
-        POLISH_BLOCK_NAMES.put(Material.DRIPSTONE_BLOCK, "Blok nacieku");
-        POLISH_BLOCK_NAMES.put(Material.POINTED_DRIPSTONE, "Naciek");
-        POLISH_BLOCK_NAMES.put(Material.OBSIDIAN, "Obsydian");
-        POLISH_BLOCK_NAMES.put(Material.CRYING_OBSIDIAN, "Płaczący obsydian");
-        POLISH_BLOCK_NAMES.put(Material.BEDROCK, "Skała macierzysta");
+        register("STONE", "Kamień");
+        register("COBBLESTONE", "Bruk");
+        register("MOSSY_COBBLESTONE", "Zamszony bruk");
+        register("GRANITE", "Granit");
+        register("DIORITE", "Dioryt");
+        register("ANDESITE", "Andezyt");
+        register("DEEPSLATE", "Łupek");
+        register("COBBLED_DEEPSLATE", "Brukowany łupek");
+        register("TUFF", "Tuf");
+        register("CALCITE", "Kalcyt");
+        register("DRIPSTONE_BLOCK", "Blok nacieku");
+        register("POINTED_DRIPSTONE", "Naciek");
+        register("OBSIDIAN", "Obsydian");
+        register("CRYING_OBSIDIAN", "Płaczący obsydian");
+        register("BEDROCK", "Skała macierzysta");
 
         // Ciecze i lód
-        POLISH_BLOCK_NAMES.put(Material.WATER, "Woda");
-        POLISH_BLOCK_NAMES.put(Material.LAVA, "Lawa");
-        POLISH_BLOCK_NAMES.put(Material.ICE, "Lód");
-        POLISH_BLOCK_NAMES.put(Material.PACKED_ICE, "Zbity lód");
-        POLISH_BLOCK_NAMES.put(Material.BLUE_ICE, "Niebieski lód");
-        POLISH_BLOCK_NAMES.put(Material.SNOW, "Śnieg");
-        POLISH_BLOCK_NAMES.put(Material.SNOW_BLOCK, "Blok śniegu");
+        register("WATER", "Woda");
+        register("LAVA", "Lawa");
+        register("ICE", "Lód");
+        register("PACKED_ICE", "Zbity lód");
+        register("BLUE_ICE", "Niebieski lód");
+        register("SNOW", "Śnieg");
+        register("SNOW_BLOCK", "Blok śniegu");
 
         // Drewno, deski, liście
-        POLISH_BLOCK_NAMES.put(Material.OAK_LOG, "Dębowy pień");
-        POLISH_BLOCK_NAMES.put(Material.SPRUCE_LOG, "Świerkowy pień");
-        POLISH_BLOCK_NAMES.put(Material.BIRCH_LOG, "Brzozowy pień");
-        POLISH_BLOCK_NAMES.put(Material.JUNGLE_LOG, "Dżunglowy pień");
-        POLISH_BLOCK_NAMES.put(Material.ACACIA_LOG, "Akacjowy pień");
-        POLISH_BLOCK_NAMES.put(Material.DARK_OAK_LOG, "Ciemnodębowy pień");
-        POLISH_BLOCK_NAMES.put(Material.MANGROVE_LOG, "Namorzynowy pień");
-        POLISH_BLOCK_NAMES.put(Material.CHERRY_LOG, "Wiśniowy pień");
+        register("OAK_LOG", "Dębowy pień");
+        register("SPRUCE_LOG", "Świerkowy pień");
+        register("BIRCH_LOG", "Brzozowy pień");
+        register("JUNGLE_LOG", "Dżunglowy pień");
+        register("ACACIA_LOG", "Akacjowy pień");
+        register("DARK_OAK_LOG", "Ciemnodębowy pień");
+        register("MANGROVE_LOG", "Namorzynowy pień");
+        register("CHERRY_LOG", "Wiśniowy pień");
 
-        POLISH_BLOCK_NAMES.put(Material.OAK_PLANKS, "Dębowe deski");
-        POLISH_BLOCK_NAMES.put(Material.SPRUCE_PLANKS, "Świerkowe deski");
-        POLISH_BLOCK_NAMES.put(Material.BIRCH_PLANKS, "Brzozowe deski");
-        POLISH_BLOCK_NAMES.put(Material.JUNGLE_PLANKS, "Dżunglowe deski");
-        POLISH_BLOCK_NAMES.put(Material.ACACIA_PLANKS, "Akacjowe deski");
-        POLISH_BLOCK_NAMES.put(Material.DARK_OAK_PLANKS, "Ciemnodębowe deski");
-        POLISH_BLOCK_NAMES.put(Material.MANGROVE_PLANKS, "Namorzynowe deski");
-        POLISH_BLOCK_NAMES.put(Material.CHERRY_PLANKS, "Wiśniowe deski");
+        register("OAK_PLANKS", "Dębowe deski");
+        register("SPRUCE_PLANKS", "Świerkowe deski");
+        register("BIRCH_PLANKS", "Brzozowe deski");
+        register("JUNGLE_PLANKS", "Dżunglowe deski");
+        register("ACACIA_PLANKS", "Akacjowe deski");
+        register("DARK_OAK_PLANKS", "Ciemnodębowe deski");
+        register("MANGROVE_PLANKS", "Namorzynowe deski");
+        register("CHERRY_PLANKS", "Wiśniowe deski");
 
-        POLISH_BLOCK_NAMES.put(Material.OAK_LEAVES, "Dębowe liście");
-        POLISH_BLOCK_NAMES.put(Material.SPRUCE_LEAVES, "Świerkowe liście");
-        POLISH_BLOCK_NAMES.put(Material.BIRCH_LEAVES, "Brzozowe liście");
-        POLISH_BLOCK_NAMES.put(Material.JUNGLE_LEAVES, "Dżunglowe liście");
-        POLISH_BLOCK_NAMES.put(Material.ACACIA_LEAVES, "Akacjowe liście");
-        POLISH_BLOCK_NAMES.put(Material.DARK_OAK_LEAVES, "Ciemnodębowe liście");
-        POLISH_BLOCK_NAMES.put(Material.AZALEA_LEAVES, "Liście azalii");
+        register("OAK_LEAVES", "Dębowe liście");
+        register("SPRUCE_LEAVES", "Świerkowe liście");
+        register("BIRCH_LEAVES", "Brzozowe liście");
+        register("JUNGLE_LEAVES", "Dżunglowe liście");
+        register("ACACIA_LEAVES", "Akacjowe liście");
+        register("DARK_OAK_LEAVES", "Ciemnodębowe liście");
+        register("AZALEA_LEAVES", "Liście azalii");
 
         // Bloki użytkowe i popularne
-        POLISH_BLOCK_NAMES.put(Material.CRAFTING_TABLE, "Stół rzemieślniczy");
-        POLISH_BLOCK_NAMES.put(Material.FURNACE, "Piec");
-        POLISH_BLOCK_NAMES.put(Material.CHEST, "Skrzynia");
-        POLISH_BLOCK_NAMES.put(Material.LADDER, "Drabina");
-        POLISH_BLOCK_NAMES.put(Material.TORCH, "Pochodnia");
-        POLISH_BLOCK_NAMES.put(Material.WALL_TORCH, "Pochodnia");
-        POLISH_BLOCK_NAMES.put(Material.GLASS, "Szkło");
-        POLISH_BLOCK_NAMES.put(Material.BRICKS, "Cegły");
-        POLISH_BLOCK_NAMES.put(Material.BOOKSHELF, "Biblioteczka");
-        POLISH_BLOCK_NAMES.put(Material.HAY_BLOCK, "Snop siana");
-        POLISH_BLOCK_NAMES.put(Material.PUMPKIN, "Dynia");
-        POLISH_BLOCK_NAMES.put(Material.MELON, "Arbuz");
-        POLISH_BLOCK_NAMES.put(Material.CACTUS, "Kaktus");
-        POLISH_BLOCK_NAMES.put(Material.SUGAR_CANE, "Trzcina cukrowa");
-        POLISH_BLOCK_NAMES.put(Material.BAMBOO, "Bambus");
-        POLISH_BLOCK_NAMES.put(Material.MOSS_BLOCK, "Blok mchu");
-        POLISH_BLOCK_NAMES.put(Material.FARMLAND, "Pole uprawne");
-        POLISH_BLOCK_NAMES.put(Material.DIRT_PATH, "Ścieżka");
+        register("CRAFTING_TABLE", "Stół rzemieślniczy");
+        register("FURNACE", "Piec");
+        register("CHEST", "Skrzynia");
+        register("LADDER", "Drabina");
+        register("TORCH", "Pochodnia");
+        register("WALL_TORCH", "Pochodnia");
+        register("GLASS", "Szkło");
+        register("BRICKS", "Cegły");
+        register("BOOKSHELF", "Biblioteczka");
+        register("HAY_BLOCK", "Snop siana");
+        register("PUMPKIN", "Dynia");
+        register("MELON", "Arbuz");
+        register("CACTUS", "Kaktus");
+        register("SUGAR_CANE", "Trzcina cukrowa");
+        register("BAMBOO", "Bambus");
+        register("MOSS_BLOCK", "Blok mchu");
+        register("FARMLAND", "Pole uprawne");
+        register("DIRT_PATH", "Ścieżka");
 
         // Rudy
-        POLISH_BLOCK_NAMES.put(Material.COAL_ORE, "Złoże węgla");
-        POLISH_BLOCK_NAMES.put(Material.DEEPSLATE_COAL_ORE, "Łupkowe złoże węgla");
-        POLISH_BLOCK_NAMES.put(Material.IRON_ORE, "Złoże żelaza");
-        POLISH_BLOCK_NAMES.put(Material.DEEPSLATE_IRON_ORE, "Łupkowe złoże żelaza");
-        POLISH_BLOCK_NAMES.put(Material.COPPER_ORE, "Złoże miedzi");
-        POLISH_BLOCK_NAMES.put(Material.GOLD_ORE, "Złoże złota");
-        POLISH_BLOCK_NAMES.put(Material.DIAMOND_ORE, "Złoże diamentu");
-        POLISH_BLOCK_NAMES.put(Material.DEEPSLATE_DIAMOND_ORE, "Łupkowe złoże diamentu");
-        POLISH_BLOCK_NAMES.put(Material.EMERALD_ORE, "Złoże szmaragdu");
-        POLISH_BLOCK_NAMES.put(Material.LAPIS_ORE, "Złoże lazurytu");
-        POLISH_BLOCK_NAMES.put(Material.REDSTONE_ORE, "Złoże redstone");
+        register("COAL_ORE", "Złoże węgla");
+        register("DEEPSLATE_COAL_ORE", "Łupkowe złoże węgla");
+        register("IRON_ORE", "Złoże żelaza");
+        register("DEEPSLATE_IRON_ORE", "Łupkowe złoże żelaza");
+        register("COPPER_ORE", "Złoże miedzi");
+        register("GOLD_ORE", "Złoże złota");
+        register("DIAMOND_ORE", "Złoże diamentu");
+        register("DEEPSLATE_DIAMOND_ORE", "Łupkowe złoże diamentu");
+        register("EMERALD_ORE", "Złoże szmaragdu");
+        register("LAPIS_ORE", "Złoże lazurytu");
+        register("REDSTONE_ORE", "Złoże redstone");
 
         // Nether i End
-        POLISH_BLOCK_NAMES.put(Material.NETHERRACK, "Netherrack");
-        POLISH_BLOCK_NAMES.put(Material.SOUL_SAND, "Piasek dusz");
-        POLISH_BLOCK_NAMES.put(Material.SOUL_SOIL, "Gleba dusz");
-        POLISH_BLOCK_NAMES.put(Material.BASALT, "Bazalt");
-        POLISH_BLOCK_NAMES.put(Material.BLACKSTONE, "Czernit");
-        POLISH_BLOCK_NAMES.put(Material.MAGMA_BLOCK, "Blok magmy");
-        POLISH_BLOCK_NAMES.put(Material.GLOWSTONE, "Jasnogłaz");
-        POLISH_BLOCK_NAMES.put(Material.NETHER_BRICKS, "Netherowe cegły");
-        POLISH_BLOCK_NAMES.put(Material.ANCIENT_DEBRIS, "Pradawne zgliszcza");
-        POLISH_BLOCK_NAMES.put(Material.END_STONE, "Kamień Endu");
+        register("NETHERRACK", "Netherrack");
+        register("SOUL_SAND", "Piasek dusz");
+        register("SOUL_SOIL", "Gleba dusz");
+        register("BASALT", "Bazalt");
+        register("BLACKSTONE", "Czernit");
+        register("MAGMA_BLOCK", "Blok magmy");
+        register("GLOWSTONE", "Jasnogłaz");
+        register("NETHER_BRICKS", "Netherowe cegły");
+        register("ANCIENT_DEBRIS", "Pradawne zgliszcza");
+        register("END_STONE", "Kamień Endu");
 
         // Nowości z Minecraft 26.2 (Chaos Cubed)
-        registerOptional("SULFUR_BLOCK", "Blok siarki");
-        registerOptional("POTENT_SULFUR", "Stężona siarka");
-        registerOptional("SULFUR_SPIKE", "Siarkowy kolec");
-        registerOptional("CINNABAR_BLOCK", "Blok cynobru");
-        registerOptional("POLISHED_SULFUR", "Wypolerowana siarka");
-        registerOptional("SULFUR_BRICKS", "Siarkowe cegły");
-        registerOptional("CHISELED_SULFUR", "Rzeźbiona siarka");
-        registerOptional("POLISHED_CINNABAR", "Wypolerowany cynober");
-        registerOptional("CINNABAR_BRICKS", "Cynoberowe cegły");
-        registerOptional("CHISELED_CINNABAR", "Rzeźbiony cynober");
+        register("SULFUR_BLOCK", "Blok siarki");
+        register("POTENT_SULFUR", "Stężona siarka");
+        register("SULFUR_SPIKE", "Siarkowy kolec");
+        register("CINNABAR_BLOCK", "Blok cynobru");
+        register("POLISHED_SULFUR", "Wypolerowana siarka");
+        register("SULFUR_BRICKS", "Siarkowe cegły");
+        register("CHISELED_SULFUR", "Rzeźbiona siarka");
+        register("POLISHED_CINNABAR", "Wypolerowany cynober");
+        register("CINNABAR_BRICKS", "Cynoberowe cegły");
+        register("CHISELED_CINNABAR", "Rzeźbiony cynober");
     }
 
-    private static void registerOptional(String materialName, String polishName) {
+    private static void register(String materialName, String polishName) {
         Material mat = Material.matchMaterial(materialName);
         if (mat != null) {
             POLISH_BLOCK_NAMES.put(mat, polishName);
